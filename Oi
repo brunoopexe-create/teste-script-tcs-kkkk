@@ -1,0 +1,101 @@
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local StarterGui = game:GetService("StarterGui")
+
+local function optimize(obj)
+	if obj:IsA("Texture") or obj:IsA("Decal") then
+		obj:Destroy()
+	end
+	if obj:IsA("BasePart") then
+		obj.Material = Enum.Material.SmoothPlastic
+		obj.Reflectance = 0
+	end
+end
+
+local function notify(text, duration)
+	pcall(function()
+		StarterGui:SetCore("SendNotification", {
+			Title = "Alpha Hub",
+			Text = text,
+			Duration = duration or 2
+		})
+	end)
+end
+
+local function criarUi()
+	local screenGui = Instance.new("ScreenGui")
+	screenGui.Name = "OptimizerUI"
+	screenGui.ResetOnSpawn = false
+	screenGui.Parent = player:WaitForChild("PlayerGui")
+
+	local frame = Instance.new("Frame")
+	frame.Name = "MainFrame"
+	frame.Position = UDim2.fromScale(0.04, 0.087)   -- só 2 args
+	frame.Size = UDim2.fromScale(0.2, 0.3)          -- 0.04x0.087 ficaria minúsculo, ajustei
+	frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	frame.BorderSizePixel = 0
+	frame.Parent = screenGui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = frame
+	
+	-- butao
+
+	local otimizarbtn = Instance.new("TextButton")
+	otimizarbtn.Name = "OtimizarBtn"
+	otimizarbtn.Position = UDim2.fromScale(0.05, 0.05)
+	otimizarbtn.Size = UDim2.fromScale(0.9, 0.2)
+	otimizarbtn.Text = "Otimizar"
+	otimizarbtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+	otimizarbtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	otimizarbtn.TextSize = 25
+	otimizarbtn.Font = Enum.Font.SourceSansBold
+	otimizarbtn.Parent = frame
+	
+	otimizarbtn.Activated:Connect(function()
+		for _, v in pairs(workspace:GetDescendants()) do
+			optimize(v)
+		end
+
+		workspace.DescendantAdded:Connect(function(obj)
+			task.wait(0.1)
+			optimize(obj)
+		end)
+		
+		notify("Você ativou com sucesso a otimização!", 3)
+	end)
+	
+	local corner2 = Instance.new("UICorner")
+	corner2.CornerRadius = UDim.new(0, 8)
+	corner2.Parent = otimizarbtn
+
+	-- arrastar a frame
+	local dragging, dragStart, startPos
+	local UserInputService = game:GetService("UserInputService")
+
+	frame.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = true
+			dragStart = input.Position
+			startPos = frame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+			local delta = input.Position - dragStart
+			frame.Position = UDim2.new(
+				startPos.X.Scale, startPos.X.Offset + delta.X,
+				startPos.Y.Scale, startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+
+	return screenGui, frame
+end
