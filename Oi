@@ -2,6 +2,9 @@ local Players = game:GetService("Players")
 local player = Players.LocalPlayer
 local StarterGui = game:GetService("StarterGui")
 
+local otimizacaoAtiva = false
+local conexaoDescendant = nil
+
 local function optimize(obj)
 	if obj:IsA("Texture") or obj:IsA("Decal") then
 		obj:Destroy()
@@ -30,8 +33,8 @@ local function criarUi()
 
 	local frame = Instance.new("Frame")
 	frame.Name = "MainFrame"
-	frame.Position = UDim2.fromScale(0.04, 0.087)   -- só 2 args
-	frame.Size = UDim2.fromScale(0.2, 0.3)          -- 0.04x0.087 ficaria minúsculo, ajustei
+	frame.Position = UDim2.fromScale(0.04, 0.087)
+	frame.Size = UDim2.fromScale(0.2, 0.3)
 	frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 	frame.BorderSizePixel = 0
 	frame.Parent = screenGui
@@ -39,9 +42,8 @@ local function criarUi()
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = frame
-	
-	-- butao
 
+	-- botão
 	local otimizarbtn = Instance.new("TextButton")
 	otimizarbtn.Name = "OtimizarBtn"
 	otimizarbtn.Position = UDim2.fromScale(0.05, 0.05)
@@ -52,28 +54,46 @@ local function criarUi()
 	otimizarbtn.TextSize = 25
 	otimizarbtn.Font = Enum.Font.SourceSansBold
 	otimizarbtn.Parent = frame
-	
-	otimizarbtn.Activated:Connect(function()
-		for _, v in pairs(workspace:GetDescendants()) do
-			optimize(v)
-		end
 
-		workspace.DescendantAdded:Connect(function(obj)
-			task.wait(0.1)
-			optimize(obj)
-		end)
-		
-		notify("Você ativou com sucesso a otimização!", 3)
-	end)
-	
 	local corner2 = Instance.new("UICorner")
 	corner2.CornerRadius = UDim.new(0, 8)
 	corner2.Parent = otimizarbtn
 
+	otimizarbtn.Activated:Connect(function()
+		otimizacaoAtiva = not otimizacaoAtiva
+
+		if otimizacaoAtiva then
+			-- ATIVAR
+			for _, v in pairs(workspace:GetDescendants()) do
+				optimize(v)
+			end
+
+			conexaoDescendant = workspace.DescendantAdded:Connect(function(obj)
+				task.wait(0.1)
+				if otimizacaoAtiva then
+					optimize(obj)
+				end
+			end)
+
+			otimizarbtn.Text = "Desativar"
+			otimizarbtn.BackgroundColor3 = Color3.fromRGB(0, 130, 60)
+			notify("Você ativou com sucesso a otimização!", 3)
+		else
+			-- DESATIVAR
+			if conexaoDescendant then
+				conexaoDescendant:Disconnect()
+				conexaoDescendant = nil
+			end
+
+			otimizarbtn.Text = "Otimizar"
+			otimizarbtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+			notify("Otimização desativada. (Texturas já removidas não voltam)", 3)
+		end
+	end)
+
 	-- arrastar a frame
 	local dragging, dragStart, startPos
 	local UserInputService = game:GetService("UserInputService")
-
 	frame.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			dragging = true
@@ -86,7 +106,6 @@ local function criarUi()
 			end)
 		end
 	end)
-
 	UserInputService.InputChanged:Connect(function(input)
 		if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
 			local delta = input.Position - dragStart
